@@ -2,6 +2,8 @@ import io
 import json
 from http.client import HTTPConnection
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -53,6 +55,23 @@ class ServerTest(unittest.TestCase):
         self.start()
         self.assertEqual(self.request("/api/save", body)[0], 409)
         self.assertEqual(json.loads(self.request("/api/data")[1])["items"], record["items"])
+
+    def test_reopen_waits_for_browser_handoff(self):
+        # Use a real child process so returning before the handoff is observable.
+        browser = self.folder / 'browser'
+        opened = self.folder / 'browser.opened'
+        browser.write_text('#!/bin/sh\nsleep 0.2\nprintf "%s" "$1" > "$0.opened"\n')
+        browser.chmod(0o700)
+        launcher = (
+            'import server, sys\n'
+            'from pathlib import Path\n'
+            'server.EDGE = Path(sys.argv.pop(1))\n'
+            'server.main()\n'
+        )
+        subprocess.run([sys.executable, '-c', launcher, str(browser), '--open',
+                        '--port', str(self.http.server_port)], check=True, timeout=5)
+        self.assertTrue(opened.is_file(), 'Launcher exited before the browser received the URL')
+        self.assertEqual(opened.read_text(), f'--app=http://{self.host}/')
 
     def test_request_boundaries(self):
         self.assertEqual(self.http.server_address[0], "127.0.0.1")

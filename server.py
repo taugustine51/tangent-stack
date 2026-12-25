@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 DATA = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "tangent-stack"
 PORT = 43127
+EDGE = Path("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 LIMIT = 32 * 1024 * 1024
 FORMAT = "tangent-stack-v1"
 
@@ -199,10 +200,13 @@ def create_server(port, directory):
     return http
 
 
-def open_app(url):
-    edge = Path("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
+def open_app(url, *, reuse_server=False):
     try:
-        command = [str(edge), "--app=" + url] if edge.exists() else ["explorer.exe", url]
+        command = [str(EDGE), "--app=" + url] if EDGE.exists() else ["explorer.exe", url]
+        if reuse_server:
+            # This WSL launcher has no server loop to keep it alive. Hand off
+            # directly so WSL cannot exit before Windows starts the browser.
+            os.execvp(command[0], command)
         subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError:
@@ -235,7 +239,7 @@ def main():
             try:
                 with urlopen(url + "api/health", timeout=2) as res:
                     if json.load(res) == {"app": "Tangent Stack"}:
-                        return open_app(url)
+                        return open_app(url, reuse_server=True)
             except (OSError, ValueError):
                 pass
         sys.exit("Port unavailable. Choose another with --port.")
