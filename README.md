@@ -1,23 +1,34 @@
 # Tangent Stack
 
-A personal Calculus I–III study app based on Sunday Stack. The first screen is an empty Sunday reset. All practice materials, app code and math fonts work on this PC without an internet connection.
+Tangent Stack brings the weekly study routine from Sunday Stack to Calculus I–III. Start with an empty Sunday reset, add your own course materials or choose an exercise, then track what to review. The practice bank, app and math fonts work offline.
 
 ## Open the app
 
-In Windows, open **Start** and search for **Tangent Stack**. The local shortcut calls Windows’ WSL launcher to run the project in Ubuntu and open a dedicated Edge window. If you move the project, update the shortcut’s working path in its arguments.
+On Windows with WSL and Ubuntu, use Python 3.10 or later. To get the code for the first time, run these commands in Ubuntu.
 
-You can also launch it from Ubuntu.
+```sh
+mkdir -p ~/projects
+git clone https://github.com/taugustine51/tangent-stack.git ~/projects/tangent-stack
+```
+
+To open the app in its own Edge window, run the following commands.
 
 ```sh
 cd ~/projects/tangent-stack
 python3 server.py --open
 ```
 
-For a regular browser tab, run `python3 server.py` and open [Tangent Stack](http://127.0.0.1:43127/). The server listens on this computer only. If it is already running, use the same address. The only runtime requirement is Python 3.10 or later. The Windows shortcut targets `wsl.exe` with these arguments. Replace <ubuntu-user> with your Ubuntu username.
+For a regular browser tab, run `python3 server.py` and open [Tangent Stack](http://127.0.0.1:43127/). The server listens on this computer only. If it is already running, use the same address.
+
+### Windows shortcuts
+
+If you already have the shortcut, search for **Tangent Stack** in Start. To create one, target `wsl.exe` with these arguments. Replace `<ubuntu-user>` with your Ubuntu username.
 
 ```text
 -d Ubuntu --cd /home/<ubuntu-user>/projects/tangent-stack --exec /usr/bin/python3 server.py --open
 ```
+
+The Edge app window opens `/tangent-stack` on that same local server. The original Windows desktop and Start menu shortcuts use a local icon made from [the logo](web/mark.svg) and the matching AppUserModelID `MSEdge.127.0.0.1_/tangent-stack`. This gives the app its own taskbar button. A regular tab still belongs to Edge. Cloning the repo leaves Windows shortcuts unchanged.
 
 ## Update locally
 
@@ -70,3 +81,7 @@ npm test
 ```
 
 After changing the pinned KaTeX version, run `npm run vendor` and rerun the tests. Keep the bundled CSS, JS, WOFF2 fonts and license together.
+
+## License
+
+Tangent Stack is available under the [MIT License](LICENSE). The bundled KaTeX files retain their [original license](web/vendor/KATEX-LICENSE).

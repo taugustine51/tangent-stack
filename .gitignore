@@ -4,3 +4,16 @@ __pycache__/
 .impeccable/review/
 *.lnk
 *.log
+
+# Personal study data and exports
+study.json
+Tangent Stack.json
+Tangent Stack *.json
+study-week-*.md
+
+# Machine-local tools and reports
+/.agents/skills/impeccable/
+/.codex/hooks.json
+/.impeccable/config.local.json
+/.impeccable/hook.*.json
+/.impeccable/audit/

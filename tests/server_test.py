@@ -71,7 +71,14 @@ class ServerTest(unittest.TestCase):
         subprocess.run([sys.executable, '-c', launcher, str(browser), '--open',
                         '--port', str(self.http.server_port)], check=True, timeout=5)
         self.assertTrue(opened.is_file(), 'Launcher exited before the browser received the URL')
-        self.assertEqual(opened.read_text(), f'--app=http://{self.host}/')
+        self.assertEqual(opened.read_text(), f'--app=http://{self.host}/tangent-stack')
+
+    def test_taskbar_launch_address_serves_the_study_desk(self):
+        status, page, headers = self.request('/tangent-stack')
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get_content_type(), 'text/html')
+        self.assertEqual(page, self.request('/')[1])
+        self.assertEqual(self.request('/tangent-stack/other')[0], 404)
 
     def test_request_boundaries(self):
         self.assertEqual(self.http.server_address[0], "127.0.0.1")

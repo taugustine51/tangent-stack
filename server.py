@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 DATA = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "tangent-stack"
 PORT = 43127
+# Edge uses the host and path for taskbar grouping. Keep the same origin for study data.
+APP_PATH = "/tangent-stack"
 EDGE = Path("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 LIMIT = 32 * 1024 * 1024
 FORMAT = "tangent-stack-v1"
@@ -156,6 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(self.server.profile.read())
             except (OSError, ValueError):
                 return self.send({"error": "Could not read study.json. Your saved file was left intact."}, 500)
+        if path == APP_PATH:
+            path = "/index.html"
         file = (WEB / (path.lstrip("/") or "index.html")).resolve()
         if not file.is_relative_to(WEB) or not file.is_file():
             return self.send({"error": "File not found."}, 404)
@@ -202,7 +206,7 @@ def create_server(port, directory):
 
 def open_app(url, *, reuse_server=False):
     try:
-        command = [str(EDGE), "--app=" + url] if EDGE.exists() else ["explorer.exe", url]
+        command = [str(EDGE), "--app=" + url.rstrip("/") + APP_PATH] if EDGE.exists() else ["explorer.exe", url]
         if reuse_server:
             # This WSL launcher has no server loop to keep it alive. Hand off
             # directly so WSL cannot exit before Windows starts the browser.

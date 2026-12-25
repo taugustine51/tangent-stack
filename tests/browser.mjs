@@ -111,7 +111,7 @@ async function fits() {
 }
 try {
   await mkdir('.test-results',{recursive:true})
-  const response = await page.goto(url)
+  const response = await page.goto(url+'tangent-stack')
   assert.equal(response.status(),200,'The study interface must load')
   await page.getByRole('heading',{name:'Sunday reset'}).waitFor()
   await visible('No notes queued.')
