@@ -24,6 +24,88 @@ async function shot(name) {
   await page.evaluate(()=>document.fonts.ready)
   await page.screenshot({path:'.test-results/'+name+'.png',fullPage:true})
 }
+// Run against the same disposable study file as the end-to-end workflow.
+async function checkStudyInterface() {
+  const phone=await browser.newPage({viewport:{width:320,height:800},hasTouch:true,reducedMotion:'reduce'})
+  phone.setDefaultTimeout(3500)
+  try {
+    const tap=name=>phone.getByRole('button',{name,exact:true}).tap()
+    const get=name=>phone.getByLabel(name,{exact:true})
+    const element=selector=>phone.locator(selector)
+    const failures=[]
+    const check=(passed,message)=>{if(!passed) failures.push(message)}
+    const fitsPhone=async()=>phone.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
+    await phone.goto(url+'#week')
+    await element('h1').waitFor()
+    await get('Course').selectOption('2')
+    check(await phone.evaluate(()=>[...document.querySelectorAll('button,nav a,select')].every(el=>
+      !el.offsetWidth || (el.offsetWidth>=44 && el.offsetHeight>=44))),'Small touch targets on Sunday reset')
+    await phone.evaluate(()=>document.documentElement.style.fontSize='30px')
+    check(await fitsPhone() && await element('nav a').evaluateAll(links=>
+      links.every(el=>el.scrollWidth<=el.clientWidth+1)),'Overlapping links with 200% text')
+    await phone.evaluate(()=>document.documentElement.style.fontSize='')
+    await tap('Add a problem')
+    const title='Evaluate $\\frac{'+'x^{12}'.repeat(18)+'}{1+x^2}$'
+    await get('Title').fill(title)
+    await get('Question').fill(title+' as $x$ approaches zero.')
+    await element('dialog summary').tap()
+    await get('Hint').fill('Check the numerator.')
+    await get('Worked solution').fill('Use direct substitution.')
+    await tap('Save problem')
+    await element('dialog').waitFor({state:'hidden'})
+    check(await phone.evaluate(()=>document.activeElement.dataset.do==='add'),'Editor lost focus after saving')
+    await tap('Start study week')
+    await element('.problem').waitFor()
+    check(await fitsPhone(),'Equation in the title overflows Today')
+    const equation=element('.problem h3 .katex')
+    check(await equation.count()===1,'Problem title did not render math')
+    await element('.problem h3 .katex[tabindex="0"]').waitFor()
+    check(await element('.problem .prose .katex[tabindex]').count()===1,'Only wide math should need a tab stop')
+    await equation.focus()
+    await phone.keyboard.press('ArrowRight')
+    await phone.waitForFunction(()=>document.querySelector('.problem h3 .katex').scrollLeft>0)
+    check(await phone.evaluate(()=>scrollX===0),'Moving through math should leave the page still')
+    check(await get('Reflection').evaluate(el=>el.labels[0].textContent.includes(el.getAttribute('aria-label')||'Reflection')),'Reflection label mismatch')
+    const idle=await element('.clock').evaluate(async el=>{
+      let mutations=0
+      const observer=new MutationObserver(records=>mutations+=records.length)
+      observer.observe(el,{subtree:true,childList:true,attributes:true})
+      await new Promise(resolve=>setTimeout(resolve,650))
+      observer.disconnect()
+      return mutations
+    })
+    check(idle===0,'Idle timer is still rewriting the screen')
+    await tap('Start session')
+    await tap('Solve & check')
+    check(await element('dialog[open] [role="timer"]').isVisible(),'Active countdown missing while solving')
+    await phone.waitForFunction(()=>document.querySelector('#work-time').textContent!=='30:00')
+    check(await phone.evaluate(()=>document.querySelector('#work-time').textContent===document.querySelector('#time').textContent),
+      'The solve timer should match Today')
+    await tap('Show hint')
+    check(await element('[data-do=hint]').getAttribute('aria-expanded')==='true','Hint state missing')
+    await tap('Hide hint')
+    check(await element('[data-do=hint]').getAttribute('aria-expanded')==='false','Collapsed hint state missing')
+    await tap('Show solution')
+    check(await element('[data-do=solution]').getAttribute('aria-controls')==='solution','Solution target missing')
+    await tap('Save & close')
+    await element('dialog').waitFor({state:'hidden'})
+    check(await element('#saved-work').isHidden() && await element('#status').innerText()!=='Work saved.',
+      'False saved-work confirmation')
+    await tap('Reset')
+    await element('nav a[href="#problems"]').tap()
+    check(await element('#detail h2 .katex').count()===1 && await fitsPhone(),'Library title should show math within the viewport')
+    await tap('Practice bank')
+    check(await element('[data-do=bank]').count()===0,'Redundant link to the open practice bank')
+    await get('Search problems').fill('unlikely-search-123456')
+    check(await element('[data-do=bank]').count()===0,'No-match state links back into the same bank')
+    await get('Search problems').fill('')
+    await element('#results button').last().tap()
+    check(await phone.evaluate(()=>document.activeElement.id==='detail'),'Mobile selection left keyboard focus on the list')
+    assert.deepEqual(failures,[])
+  } finally {
+    await phone.close()
+  }
+}
 async function fits() {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'page overflow')
 }
@@ -75,6 +157,7 @@ try {
   await visible('Matches the answer key.')
   await click('Save & close')
   await page.locator('dialog').waitFor({state:'hidden'})
+  await visible('Saved work available')
   await field('Outcome').selectOption('stuck')
   await field('Reflection').fill('Look for factors first.')
   assert.equal(await field('Reflection').inputValue(), 'Look for factors first.')
@@ -189,8 +272,9 @@ try {
     await nav(tab)
     await fits()
   }
+  await checkStudyInterface()
   assert.deepEqual(errors,[])
-  console.log('Browser checks passed for reset, isolation, math, attempts, Coach, backup, folder sync, edits, reload, bank and mobile.')
+  console.log('Browser checks passed for reset, isolation, math, attempts, Coach, backup, folder sync, edits, reload, bank, mobile, keyboard and timer.')
 } catch(e) {
   await shot('failure')
   console.log((await page.locator('body').innerText()).slice(0,1400))

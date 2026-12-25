@@ -3,9 +3,10 @@ import {bank} from './catalog.js'
 
 export const $ = selector=>document.querySelector(selector)
 export const esc = (s='')=>String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const formula=/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g
 export function rich(text='') {
   // Only KaTeX output may supply markup. All ordinary text stays literal.
-  return text.split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g).map((part,i)=>{
+  return text.split(formula).map((part,i)=>{
     if (i%2===0) return esc(part).replaceAll('\n','<br>')
     const display=part.startsWith('$$')
     const n=display?2:1
@@ -15,12 +16,45 @@ export function rich(text='') {
     } catch { return esc(part) }
   }).join('')
 }
+// Use a keyboard stop only when there is more content to read off-screen.
+// Resizing the window or expanding a hint can change which formulas need one.
+const readingAreas=new ResizeObserver(entries=>{
+  const states=entries.map(({target:el})=>[el,
+    el.scrollWidth>el.clientWidth+1 || el.scrollHeight>el.clientHeight+1])
+  for (const [el,scrollable] of states) {
+    if (scrollable) {
+      el.tabIndex=0
+      el.setAttribute('role','group')
+      el.setAttribute('aria-label',el.matches('.recap')?'Week’s recap':'Scrollable formula')
+    } else {
+      for (const attr of ['tabindex','role','aria-label']) el.removeAttribute(attr)
+    }
+  }
+})
+export function watchReadingAreas() {
+  readingAreas.disconnect()
+  for (const el of document.querySelectorAll('.recap,.katex-display,.katex:not(.katex-display>.katex)')) {
+    if (!el.closest('button')) readingAreas.observe(el)
+  }
+}
 export const option = (key,label,selected=false)=>`<option value="${esc(key)}"${selected?' selected':''}>${esc(label)}</option>`
 export function btn(text,action,css='',value='',disabled=false) {
-  return `<button type="button" data-do="${action}" data-value="${esc(value)}" class="${css}" ${disabled?'disabled':''}>${esc(text)}</button>`
+  return `<button type="button" data-do="${action}" data-value="${esc(value)}" class="${css}" ${disabled?'disabled':''}>${rich(text)}</button>`
 }
 export const source = p=>p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : ''
-export const clip = (s,n=210)=>s.length>n ? s.slice(0,n).trimEnd()+'…' : s
+export function clip(s,n=210) {
+  if (s.length<=n) return s
+  // End a preview between formulas so it never shows half a LaTeX command.
+  for (const part of s.matchAll(formula)) {
+    if (part.index>=n) break
+    const end=part.index+part[0].length
+    if (end>n) {
+      n=part.index>0 ? part.index : end<=n+160 ? end : 0
+      break
+    }
+  }
+  return n===s.length?s:s.slice(0,n).trimEnd()+'…'
+}
 export function icon(name) {
   const paths={
     note:'M5 3h10l4 4v14H5z M14 3v5h5M9 12h6M9 16h5',

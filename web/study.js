@@ -54,8 +54,15 @@ function words(text) {
   return new Set(text.toLowerCase().match(/[a-z]{4,}/g)?.map(s=>s.replace(/s$/,''))
     .filter(s=>!['find','that','with','this','what','from','where','when','your','evaluate','using','then','answer','solve','which','given'].includes(s)))
 }
+// A lecture can be many pages long. Reuse its vocabulary across exercises.
+const vocabulary = new WeakMap()
 export function match(note,problem) {
-  const source = words(note.title+' '+note.text)
+  let cached = vocabulary.get(note)
+  if (!cached || cached.title!==note.title || cached.text!==note.text) {
+    cached = {title:note.title,text:note.text,source:words(note.title+' '+note.text)}
+    vocabulary.set(note,cached)
+  }
+  const {source} = cached
   const count = s=>[...words(s)].filter(word=>source.has(word)).length
   return 3*count(problem.topic || '') + count(problem.title+' '+(problem.question || ''))
 }

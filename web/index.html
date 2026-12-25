@@ -12,6 +12,7 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
+  <a class="skip" href="#study">Skip to study area</a>
   <header>
     <div class="wrap bar">
       <div class="brand"><img src="mark.svg" width="31" height="31" alt="">Tangent Stack</div>
@@ -21,7 +22,7 @@
       </select>
     </div>
   </header>
-  <main class="wrap" tabindex="-1" aria-live="off">Opening your study desk…</main>
+  <main id="study" class="wrap" tabindex="-1" aria-live="off">Opening your study desk…</main>
   <dialog aria-labelledby="dialog-title"><form></form></dialog>
   <div id="status" role="status" hidden></div>
   <input type="file" id="file" hidden>

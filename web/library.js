@@ -47,7 +47,7 @@ export function week(ctx) {
   return `<section class="panel intro">
     <div><h2>Prepare a study week</h2><p>${same?
       'Add more material to this week. Your existing notes and problems will stay in place.':
-      'Add your class notes, assigned problems, or both to get started.'}</p></div>
+      'Add at least one note or problem to start your study week.'}</p></div>
       ${diagram(ctx.c)}
     </section>
     <div class="pair">${draftPanel(ctx,'note')}${draftPanel(ctx,'problem')}</div>
@@ -76,7 +76,7 @@ export function library(ctx,notes) {
     ${notes?'':option('bank','Practice bank',builtin)}</select></label>`
   return `<div class="row toolbar">${scope}
     <div class="actions">
-      ${notes?'':btn('Practice bank','bank',builtin?'active':'')}
+      ${notes||builtin?'':btn('Practice bank','bank')}
       ${builtin?'':btn('Import '+name,'import','',kind)+(notes?'':btn('Paste list','paste'))+btn('Add a '+kind,'add','primary',kind)}
     </div></div>
     <div class="library">
@@ -85,11 +85,11 @@ export function library(ctx,notes) {
         <input type="search" id="search" placeholder="Search ${name}" aria-label="Search ${name}" value="${esc(state.query)}">
         <div id="results"></div>
       </section>
-      <section class="panel detail" id="detail"></section>
+      <section class="panel detail" id="detail" tabindex="-1" aria-labelledby="item-title"></section>
     </div>`
 }
 
-export function libraryResults(ctx,notes) {
+export function libraryResults(ctx,notes,selecting=false) {
   const built=!notes && state.browse==='bank'
   const list=built ? ctx.exercises : material(state.items,ctx.c,state.browse||ctx.active||'draft')
     .filter(x=>x.kind===(notes?'note':'problem'))
@@ -97,15 +97,20 @@ export function libraryResults(ctx,notes) {
   const filtered=list.filter(x=>[x.title,x.topic,x.text,x.question,x.difficulty].join(' ').toLowerCase().includes(query))
   const item=filtered.find(x=>x.id===state.selected) || filtered[0]
   state.selected=item?.id
-  const results=filtered.map(x=>`<button type="button" class="entry" aria-pressed="${x===item}" data-do="select" data-value="${esc(x.id)}">
-    <strong>${esc(x.title)}</strong>
-    <small>${esc(notes?clip(x.text,60):[x.topic,x.difficulty].filter(Boolean).join(' · '))}</small>
-    </button>`).join('') || `<p>${query?'No matches. Try a different search.':'Nothing here yet. Add your course material above.'}</p>`
-  if (!item) return [results,`<h2>${notes?'Your notes':'Problem details'}</h2>
-    <p>${notes?'Choose a note to read or edit it.':'Choose a problem to review its details and practice history.'}</p>
-    ${notes?'':btn('Browse practice bank','bank','link')}`]
+  const scope=(state.browse||ctx.active||'draft')==='draft'?'in this draft':'for this week'
+  const empty='No '+(notes?'notes':'problems')+' '+scope+' yet.'
+  const results=selecting?'':filtered.map(x=>`<button type="button" class="entry" aria-pressed="${x===item}" data-do="select" data-value="${esc(x.id)}">
+    <strong>${rich(x.title)}</strong>
+    <small>${notes?rich(clip(x.text,60)):esc([x.topic,x.difficulty].filter(Boolean).join(' · '))}</small>
+    </button>`).join('') || `<p role="status">${query?'No matches.':empty}</p>`
+  if (!item) {
+    const help=query?'Try a shorter search or clear the search field.':notes?
+      'Add a note or import your lecture notes to read them here.':
+      'Add a problem, import an assignment or choose an exercise from the practice bank.'
+    return [results,`<h2 id="item-title">${notes?'Your notes':'Problem details'}</h2><p>${help}</p>`]
+  }
   const attempts=ctx.attempts.filter(a=>a.problem===item.id)
-  const detail=`<h2>${esc(item.title)}</h2>
+  const detail=`<h2 id="item-title">${rich(item.title)}</h2>
     ${notes?'':`<p class="meta">${esc([item.topic,item.difficulty].filter(Boolean).join(' · '))}</p>`}
     <div class="prose">${rich(notes?item.text:item.question)}</div>
     <div class="actions">

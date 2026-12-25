@@ -79,3 +79,14 @@ test('Next problem cycles through the entire queue', async()=>{
   assert.equal(nextInQueue(queue,'c',[]).id,'p')
   assert.equal(nextInQueue([p],'p',[]),null)
 })
+
+test('exercise matching reflects edits after reusing a lecture', () => {
+  const note = {...n}
+  const first = s.match(note,p)
+  assert.ok(first>0)
+  assert.equal(s.match(note,p),first)
+  note.text = 'Product rule for derivatives'
+  assert.equal(s.match(note,p),0)
+  note.title = 'Limits'
+  assert.ok(s.match(note,p)>0)
+})

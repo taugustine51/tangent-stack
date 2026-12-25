@@ -4,10 +4,10 @@ import {$, btn, clip, esc, option, rich, source, state} from './core.js'
 export function history(attempts,showTitle=false) {
   if (!attempts.length) return '<p>No attempts yet.</p>'
   return attempts.map(a=>`<article class="attempt">
-    <div class="row"><strong>${esc(showTitle?a.title:outcomes[a.outcome])}</strong>
+    <div class="row"><strong>${rich(showTitle?a.title:outcomes[a.outcome])}</strong>
     <small>${displayDate(a.date)}</small></div>
     ${showTitle?`<div class="meta">${esc(a.topic)} · ${outcomes[a.outcome]}</div>`:''}
-    ${a.reflection?`<p>${esc(a.reflection)}</p>`:''}</article>`).join('')
+    ${a.reflection?`<p>${rich(a.reflection)}</p>`:''}</article>`).join('')
 }
 
 export function progress(ctx) {
@@ -21,9 +21,9 @@ export function progress(ctx) {
     <div class="pair align">
       <section class="panel"><h2>Topics to revisit</h2>
         ${topics.length?topics.map(t=>`<article class="attempt"><strong>${esc(t.topic)}</strong>
-          ${t.problems.map(a=>`<div>${resolve(ctx,a.problem)?btn(a.title,'practice','link',a.problem):esc(a.title)}
+          ${t.problems.map(a=>`<div>${resolve(ctx,a.problem)?btn(a.title,'practice','link',a.problem):rich(a.title)}
           <small>${outcomes[a.outcome]} · Review ${displayDate(due(a))}</small></div>`).join('')}</article>`).join(''):
-          `<p>${attempts.length?'You solved each problem independently on your latest attempt.':'Problems you found difficult or needed a hint for will appear here.'}</p>`}
+          `<p>${attempts.length?'You solved each problem independently on your latest attempt.':'Review problems you found difficult or solved with a hint.'}</p>`}
         ${reviews.length?`<div class="ruled"><h3>Due for review</h3>
           ${reviews.map(a=>btn(a.title,'practice','list-link',a.problem)).join('')}</div>`:''}
       </section>
@@ -37,12 +37,13 @@ export function resolve(ctx,id) {
 export function queue(ctx) {
   if (ctx.problems.length) return ctx.problems
   if (!ctx.notes.length) return []
-  const score=p=>Math.max(...ctx.notes.map(n=>match(n,p)))
-  return ctx.exercises.filter(p=>score(p)>0).sort((a,b)=>score(b)-score(a))
+  return ctx.exercises.map(problem=>({
+    problem, score:ctx.notes.reduce((best,n)=>Math.max(best,match(n,problem)),0)
+  })).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).map(x=>x.problem)
 }
-export function nextProblem(ctx) {
+export function nextProblem(ctx,assigned=queue(ctx)) {
   const p=resolve(ctx,state.problem)
-  const list=(p?.id.startsWith('bank-') && !queue(ctx).includes(p)) ? ctx.exercises : queue(ctx)
+  const list=(p?.id.startsWith('bank-') && !assigned.includes(p)) ? ctx.exercises : assigned
   return nextInQueue(list,state.problem,ctx.attempts)
 }
 export function selectProblem(id) {
@@ -50,16 +51,16 @@ export function selectProblem(id) {
   if (id) sessionStorage.setItem('choice-'+state.course,JSON.stringify({date:dateKey(),id}))
   else sessionStorage.removeItem('choice-'+state.course)
 }
-function suggested(ctx) {
+function suggested(ctx,assigned) {
   const stored=JSON.parse(sessionStorage.getItem('choice-'+ctx.c) || 'null')
   const explicit=resolve(ctx, state.problem || (stored?.date===ctx.today?stored.id:null))
-  const p=explicit || recommend(queue(ctx),ctx.attempts)
+  const p=explicit || recommend(assigned,ctx.attempts)
   state.problem=p?.id
   return p
 }
 
 function recap(ctx,p) {
-  const excerpts=ctx.notes.slice(0,3).map(n=>`<p><strong>${esc(n.title)}</strong> · ${rich(clip(n.text,230))}</p>`).join('')
+  const excerpts=ctx.notes.slice(0,3).map(n=>`<p><strong>${rich(n.title)}</strong> · ${rich(clip(n.text,230))}</p>`).join('')
   const fallback=p?.note?rich(p.note):ctx.active?
     'Add a note to this week to see a recap of your class material.':'Start in Sunday reset to bring in your course notes and problems.'
   const recall=p?.recall || (ctx.notes.length?'What result from your notes could help with this problem?':'')
@@ -71,8 +72,10 @@ function recap(ctx,p) {
     </section>`
 }
 export function today(ctx) {
-  const p=suggested(ctx)
-  const related=p?ctx.notes.filter(n=>match(n,p)).sort((a,b)=>match(b,p)-match(a,p)).slice(0,3):[]
+  const assigned=queue(ctx)
+  const p=suggested(ctx,assigned)
+  const related=p?ctx.notes.map(note=>({note,score:match(note,p)}))
+    .filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3).map(x=>x.note):[]
   const excerpts=related.length ? related : ctx.notes.slice(0,2)
   const part=dayPlan(ctx.plan)
   const last=ctx.attempts.find(a=>a.problem===p?.id)
@@ -83,22 +86,22 @@ export function today(ctx) {
       ${recap(ctx,p)}
       <section class="strip problem">
        ${p?`<div class="row"><h2>Practice problem</h2><span class="tag">${esc(p.difficulty||'Practice')}</span></div>
-       <h3>${rich(p.title)}</h3>
+       <h3 tabindex="-1">${rich(p.title)}</h3>
        <div class="meta">${esc(p.topic||ctx.course)}${p.id.startsWith('bank-')?' · Practice bank':''}</div>
        ${p.question!==p.title?`<div class="prose">${rich(p.question)}</div>`:''}
        <div class="actions">${btn('Solve & check','solve','primary',p.id)}${source(p)}
-       ${nextProblem(ctx)?btn('Next problem','next','link'):btn('Browse practice bank','bank','link')}</div>
-       ${work?.scratch||work?.answer?'<small>Saved work available</small>':''}
+       ${nextProblem(ctx,assigned)?btn('Next problem','next','link'):btn('Browse practice bank','bank','link')}</div>
+       <small id="saved-work" ${work?.scratch||work?.answer?'':'hidden'}>Saved work available</small>
        ${last?`<small>${outcomes[last.outcome]} · Review ${displayDate(due(last))}</small>`:''}`:
        `<h2>Practice problem</h2><h3>No problem queued</h3><p>Add a question or select an exercise from the practice bank.</p>
         ${btn('Browse practice bank','bank','primary')}`}
       </section>
-      <section class="strip">
+      ${!excerpts.length&&p?.note?'':`<section class="strip">
        <h3 class="minor">Related notes</h3>
        ${excerpts.length?`<details><summary>Reveal my notes</summary>
-        ${excerpts.map(n=>`<p><strong>${esc(n.title)}</strong><br>${rich(clip(n.text,600))}</p>`).join('')}</details>`:
-         `<p>${p?.note?rich(p.note):'Your notes will be available here when you need a hint.'}</p>`}
-      </section>
+        ${excerpts.map(n=>`<p><strong>${rich(n.title)}</strong><br>${rich(clip(n.text,600))}</p>`).join('')}</details>`:
+         '<p>Your notes will be available here when you need a hint.</p>'}
+      </section>`}
       ${part?`<section class="strip"><h3 class="minor">Dot’s study plan</h3><p>${rich(part)}</p></section>`:''}
     </div>
     <aside>
@@ -107,16 +110,18 @@ export function today(ctx) {
         <div class="dial">
           <svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="78"/>
           <circle id="arc" cx="80" cy="80" r="78" pathLength="1800" stroke-dasharray="1800" stroke-dashoffset="1800"/></svg>
-          <div id="time">30:00</div><div id="phase">Recall · first 5 minutes</div>
+          <div id="time" role="timer" aria-label="Time remaining">30:00</div>
+          <div id="phase" role="status">Recall · 5 min</div>
         </div>
         <div class="actions">${btn('Start session','time','primary')}${btn('Reset','reset')}</div>
       </section>
       <section class="log">
         <h2>Log the attempt</h2>
-        <label>Choose outcome<select aria-label="Outcome" id="outcome" ${!p?'disabled':''}>
-          ${option('','Choose outcome')+Object.entries(outcomes).map(([k,v])=>option(k,v)).join('')}</select></label>
-        <label>What tripped you up? (optional)
-          <textarea id="reflection" aria-label="Reflection" rows="3" ${!p?'disabled':''}>${esc(reflect)}</textarea>
+        <label for="outcome">Outcome</label>
+        <select required id="outcome" ${!p?'disabled':''}>
+          ${option('','Choose outcome')+Object.entries(outcomes).map(([k,v])=>option(k,v)).join('')}</select>
+        <label>Reflection <span aria-hidden="true">(optional)</span>
+          <textarea id="reflection" aria-label="Reflection" placeholder="What tripped you up?" rows="3" ${!p?'disabled':''}>${esc(reflect)}</textarea>
         </label>
         ${btn('Save attempt','attempt','primary','',true)}
       </section>
@@ -137,15 +142,29 @@ export function toggleTimer(reset=false) {
   sessionStorage.setItem('timer',JSON.stringify(next))
   tick()
 }
+let nextTick
 export function tick() {
+  clearTimeout(nextTick)
   const time=$('#time')
   if (!time) return
   const t=timerState()
   const seconds=remaining(t)
   const phase=stage(seconds)
   const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')
-  time.textContent=clock
+  const label={Recall:'Recall · 5 min',Solve:'Solve · 20 min',Reflect:'Reflect · 5 min',Complete:'Session complete'}[phase]
+  const write=(node,value)=>{if (node.textContent!==value) node.textContent=value}
+  write(time,clock)
   $('#arc').setAttribute('stroke-dashoffset',seconds)
-  $('#phase').textContent={Recall:'Recall · first 5 minutes',Solve:'Solve · 20 minutes',Reflect:'Reflect · last 5 minutes',Complete:'Session complete'}[phase]
-  $('[data-do=time]').textContent=!seconds?'Start again':t.end?'Pause':seconds===1800?'Start session':'Resume'
+  write($('#phase'),label)
+  write($('[data-do=time]'),!seconds?'Start again':t.end?'Pause':seconds===1800?'Start session':'Resume')
+  const session=$('dialog[open] .session')
+  if (session) {
+    session.hidden=!t.end && seconds===1800
+    write($('#work-phase'),!seconds?label:t.end?phase:'Paused')
+    write($('#work-time'),clock)
+  }
+  if (t.end && seconds) {
+    // Recompute from the deadline after a background tab wakes up.
+    nextTick=setTimeout(tick,Math.max(16,t.end-Date.now()-(seconds-1)*1000))
+  }
 }
