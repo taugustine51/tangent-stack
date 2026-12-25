@@ -1,0 +1,14 @@
+{
+  "name": "tangent-stack",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 server.py",
+    "test": "python3 -m unittest discover -s tests -p '*_test.py' && node --test tests/*.test.js && node tests/browser.mjs",
+    "vendor": "mkdir -p web/vendor/fonts && cp node_modules/katex/dist/katex.min.css node_modules/katex/dist/katex.min.js web/vendor/ && cp node_modules/katex/dist/fonts/*.woff2 web/vendor/fonts/ && cp node_modules/katex/LICENSE web/vendor/KATEX-LICENSE"
+  },
+  "devDependencies": {
+    "katex": "0.19.2",
+    "playwright": "1.66.1"
+  }
+}

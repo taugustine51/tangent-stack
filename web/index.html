@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#231b24">
+  <title>Tangent Stack</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="vendor/katex.min.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/katex.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="mark.svg" width="31" height="31" alt="">Tangent Stack</div>
+      <nav aria-label="Study pages"></nav>
+      <select aria-label="Course" id="course">
+        <option value="1">Calc I</option><option value="2">Calc II</option><option value="3">Calc III</option>
+      </select>
+    </div>
+  </header>
+  <main class="wrap" tabindex="-1" aria-live="off">Opening your study desk…</main>
+  <dialog aria-labelledby="dialog-title"><form></form></dialog>
+  <div id="status" role="status" hidden></div>
+  <input type="file" id="file" hidden>
+</body>
+</html>
